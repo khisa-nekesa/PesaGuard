@@ -1,0 +1,82 @@
+{% extends "dash_base.html" %}
+{% block title %}Audit log - PesaGuard{% endblock %}
+{% block head_extra %}
+{{ super() }}
+<style>
+  .tabs { margin: 0 0 16px; }
+  .tabs a { margin-right: 16px; }
+  .mono { font-family: Consolas, monospace; font-size: 13px; }
+  .filters select, .filters input { padding: 8px; margin-top: 4px; }
+</style>
+{% endblock %}
+{% block page %}
+<h2>Super Admin</h2>
+<p class="tabs"><a href="{{ url_for('super_admin.dashboard') }}">Accounts</a> <strong style="margin-left:16px">Audit log</strong></p>
+
+<div class="card">
+  <h3 style="margin-top:0">Is the log intact?</h3>
+  {% if head %}
+  <p>Latest entry: #{{ head.log_id }}, fingerprint <span class="mono">{{ head.entry_hash[:16] }}</span></p>
+  {% else %}
+  <p class="muted">The log is empty.</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('super_admin.verify_audit') }}" class="filters" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div>
+      <label for="anchor">A fingerprint you wrote down earlier (optional)</label>
+      <input id="anchor" name="anchor" class="mono" placeholder="first 10 or more characters" style="width:280px">
+    </div>
+    <button type="submit" style="margin:0">Verify chain</button>
+  </form>
+  <p class="muted">Verifying checks every entry and every link. Writing the latest fingerprint down somewhere outside the system lets you
+    later prove that no recent entries were removed.</p>
+</div>
+
+<div class="card section">
+  <form method="get" class="filters">
+    <div>
+      <label for="action">Action</label>
+      <select id="action" name="action">
+        <option value="">All actions</option>
+        {% for a in actions %}<option value="{{ a }}" {{ 'selected' if action == a }}>{{ a.replace('_', ' ') }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="user">Account</label>
+      <select id="user" name="user">
+        <option value="">All accounts</option>
+        {% for u in users %}<option value="{{ u.user_id }}" {{ 'selected' if user_id == u.user_id }}>{{ u.username }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit">Filter</button>
+  </form>
+
+  {% if rows %}
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr><th>#</th><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Reason</th><th>Stamp</th></tr></thead>
+    <tbody>
+    {% for e, username in rows %}
+      <tr>
+        <td>{{ e.log_id }}</td>
+        <td>{{ e.created_at.strftime('%d %b %Y, %H:%M:%S') }}</td>
+        <td>{{ username }}</td>
+        <td>{{ e.action.replace('_', ' ') }}</td>
+        <td>{{ e.target_type }} {{ e.target_id }}</td>
+        <td>{{ e.reason or '' }}</td>
+        <td class="mono">{{ e.entry_hash[:10] }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="pager muted">
+    {% if page > 1 %}<a href="{{ url_for('super_admin.audit_log', action=action, user=user_id, page=page - 1) }}">Newer</a>{% endif %}
+    <span>Page {{ page }} of {{ pages }} ({{ total }} entries)</span>
+    {% if page < pages %}<a href="{{ url_for('super_admin.audit_log', action=action, user=user_id, page=page + 1) }}">Older</a>{% endif %}
+  </div>
+  {% else %}
+  <p class="muted">No entries match this filter.</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "dash_base.html" %}
+{% block title %}{{ target.username }} - PesaGuard{% endblock %}
+{% block head_extra %}
+{{ super() }}
+<style>
+  .badge.active { background: #e6f4ea; color: #1e6b34; }
+  .badge.inactive { background: #eceff1; color: #455a64; }
+</style>
+{% endblock %}
+{% block page %}
+<p><a href="{{ url_for('super_admin.dashboard') }}">&larr; Back to accounts</a></p>
+
+<div class="card">
+  <h2>{{ target.username }}
+    <span class="badge {{ 'active' if target.is_active else 'inactive' }}">{{ 'active' if target.is_active else 'inactive' }}</span></h2>
+  <p>{{ target.email }} &middot; {{ target.role.replace('_', ' ') }}{% if is_self %} &middot; this is your account{% endif %}</p>
+</div>
+
+<div class="grid section">
+  <div class="card">
+    <h3 style="margin-top:0">Rename</h3>
+    <form method="post" action="{{ url_for('super_admin.rename_user', user_id=target.user_id) }}" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="username">New username</label>
+      <input id="username" name="username" required pattern="[a-z0-9._-]{3,30}" title="3 to 30 lowercase letters, digits, dot, dash or underscore">
+      <button type="submit">Rename</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">{{ 'Deactivate' if target.is_active else 'Reactivate' }}</h3>
+    <form method="post" action="{{ url_for('super_admin.change_status', user_id=target.user_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="{{ 'deactivate' if target.is_active else 'reactivate' }}">
+      <label for="reason_status">Reason ({{ min_reason }} to {{ max_reason }} characters)</label>
+      <textarea id="reason_status" name="reason" required minlength="{{ min_reason }}" maxlength="{{ max_reason }}"></textarea>
+      <button type="submit">{{ 'Deactivate account' if target.is_active else 'Reactivate account' }}</button>
+    </form>
+    <p class="muted">A deactivated account cannot sign in, and any open session ends at once.</p>
+  </div>
+</div>
+
+<div class="card section">
+  <h3 style="margin-top:0">Reset password</h3>
+  {% if is_self %}
+  <p class="muted">To change your own password, use "Change password" at the top of the page.</p>
+  {% else %}
+  <form method="post" action="{{ url_for('super_admin.reset_password', user_id=target.user_id) }}" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="new_password">New temporary password (at least {{ min_password }} characters)</label>
+    <input id="new_password" name="new_password" type="password" required minlength="{{ min_password }}">
+    <label for="reason_password">Reason ({{ min_reason }} to {{ max_reason }} characters)</label>
+    <textarea id="reason_password" name="reason" required minlength="{{ min_reason }}" maxlength="{{ max_reason }}"></textarea>
+    <button type="submit">Reset password</button>
+  </form>
+  <p class="muted">Their open sessions end at once. Ask them to choose their own password after signing in.</p>
+  {% endif %}
+</div>
+
+<div class="card section">
+  <h3 style="margin-top:0">Recent activity by this account</h3>
+  {% if recent %}
+  <table>
+    <thead><tr><th>When</th><th>Action</th><th>Target</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for e in recent %}
+      <tr>
+        <td>{{ e.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+        <td>{{ e.action.replace('_', ' ') }}</td>
+        <td>{{ e.target_type }} {{ e.target_id }}</td>
+        <td>{{ e.reason or '' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">This account has not done anything yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

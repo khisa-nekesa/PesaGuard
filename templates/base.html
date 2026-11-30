@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PesaGuard{% endblock %}</title>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 0; background: #f4f6f8; color: #1f2933; }
+    header { background: #1f3a5f; color: #fff; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 720px; margin: 40px auto; padding: 0 16px; }
+    .card { background: #fff; border-radius: 8px; padding: 24px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+    label { display: block; margin-top: 12px; font-weight: 600; }
+    input { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; }
+    button { margin-top: 16px; padding: 8px 16px; background: #1f3a5f; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+    .error { color: #b42318; margin-top: 12px; }
+    header form { display: inline; margin: 0; }
+    header button { margin: 0 0 0 12px; background: #fff; color: #1f3a5f; }
+    header a { color: #fff; margin-left: 12px; }
+  </style>
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <header>
+    <strong>PesaGuard</strong>
+    {% if user %}
+    <span>{{ user.username }} ({{ user.role.replace('_', ' ') }})
+      <a href="{{ url_for('account.change_password') }}">Change password</a>
+      <form method="post" action="{{ url_for('logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit">Log out</button>
+      </form>
+    </span>
+    {% endif %}
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

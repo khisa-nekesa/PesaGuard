@@ -1,0 +1,121 @@
+{% extends "dash_base.html" %}
+{% block title %}Flagged transactions - PesaGuard{% endblock %}
+{% block head_extra %}
+{{ super() }}
+<style>
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 0 0 16px; }
+  .kpi { background: #fff; border-radius: 10px; padding: 14px 16px; }
+  .kpi strong { display: block; font-size: 26px; margin-bottom: 2px; }
+  .chart-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin: 0 0 16px; }
+  .chart-box { position: relative; height: 260px; }
+  details.help { background: #fff; border-radius: 10px; padding: 10px 16px; margin: 0 0 16px; }
+  details.help summary { cursor: pointer; font-weight: 600; }
+  details.help li { margin: 4px 0; }
+</style>
+<script src="{{ url_for('static', filename='chart.umd.js') }}" defer></script>
+<script src="{{ url_for('static', filename='auditor_charts.js') }}" defer></script>
+{% endblock %}
+{% block page %}
+<h2>Flagged transactions</h2>
+
+<details class="help">
+  <summary>How to read this page</summary>
+  <ul>
+    <li><strong>Risk score:</strong> how unusual a payment looks compared with that officer's own normal pattern. 1.00 is the highest. Only payments at or above the detection threshold are flagged.</li>
+    <li><strong>Statuses:</strong> a flag starts as Open. You can mark it Under review, then Confirmed or Dismissed. Confirmed and Dismissed are final.</li>
+    <li><strong>Review:</strong> opens the transaction. You see what is unusual about it and must write a reason for every decision. Each decision is written to the audit log.</li>
+    <li><strong>Download:</strong> saves the flags that match the filters you chose as a CSV or Excel file. Each download is also recorded in the audit log.</li>
+  </ul>
+</details>
+
+<div class="kpis">
+  <div class="kpi" title="Every flagged transaction, whatever its status."><strong>{{ kpis.total_flags }}</strong>
+    <span class="muted">flags in total, all statuses</span></div>
+  <div class="kpi" title="Total amount of the flagged transactions that are Open or Under review."><strong>KES {{ '{:,.0f}'.format(kpis.value_at_risk) }}</strong>
+    <span class="muted">in flags still needing a decision</span></div>
+  <div class="kpi" title="All transactions imported into the system so far."><strong>{{ '{:,}'.format(kpis.total_transactions) }}</strong>
+    <span class="muted">transactions on record</span></div>
+  <div class="kpi" title="Flagged transactions divided by all transactions."><strong>{{ '%.1f' % kpis.flag_rate }}%</strong>
+    <span class="muted">of all transactions are flagged</span></div>
+</div>
+
+<div id="dash-charts" data-charts='{{ charts|tojson }}' class="chart-row">
+  <div class="card">
+    <h3 style="margin-top:0">Flags by status</h3>
+    <div class="chart-box"><canvas id="chart-status" role="img" aria-label="Flags by status"></canvas></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">Needing a decision, by officer</h3>
+    <div class="chart-box"><canvas id="chart-officer" role="img" aria-label="Flags needing a decision, by officer"></canvas></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-top:0">All flags by risk score</h3>
+    <div class="chart-box"><canvas id="chart-risk" role="img" aria-label="All flags by risk score band"></canvas></div>
+  </div>
+</div>
+
+<div class="counts">
+  <a href="{{ url_for('auditor.dashboard') }}" class="{{ 'active' if status == 'attention' }}">
+    <strong>{{ counts['Open'] + counts['Under review'] }}</strong>Needs a decision</a>
+  {% for s in statuses %}
+  <a href="{{ url_for('auditor.dashboard', status=s) }}" class="{{ 'active' if status == s }}">
+    <strong>{{ counts[s] }}</strong>{{ s }}</a>
+  {% endfor %}
+</div>
+
+<div class="card">
+  <form method="get" class="filters">
+    <div>
+      <label for="status">Status</label>
+      <select id="status" name="status">
+        <option value="attention" {{ 'selected' if status == 'attention' }}>Needs a decision</option>
+        {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if status == s }}>{{ s }}</option>{% endfor %}
+      </select>
+    </div>
+    <div>
+      <label for="officer">Officer</label>
+      <select id="officer" name="officer">
+        <option value="">All officers</option>
+        {% for o in officers %}<option value="{{ o.officer_id }}" {{ 'selected' if officer_id == o.officer_id }}>{{ o.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <button type="submit">Filter</button>
+  </form>
+  <p class="muted">Download these results:
+    <a href="{{ url_for('auditor.export_csv', status=status, officer=officer_id) }}" title="Save the flags shown by the filters as a CSV file">CSV</a> |
+    <a href="{{ url_for('auditor.export_xlsx', status=status, officer=officer_id) }}" title="Save the flags shown by the filters as an Excel file">Excel</a>
+  </p>
+
+  {% if rows %}
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr>
+      <th title="How unusual this payment is, from 0 to 1. Higher is more unusual.">Risk</th><th>Transaction</th><th>Officer</th><th>Supplier</th>
+      <th class="num">Amount (KES)</th><th>Date</th><th>Status</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for flag, txn, officer, supplier in rows %}
+      <tr>
+        <td><span class="score {{ 'high' if flag.risk_score >= 1 }}">{{ '%.2f' % flag.risk_score }}</span></td>
+        <td>{{ txn.txn_reference }}</td>
+        <td>{{ officer.name }}<div class="muted">{{ officer.department }}</div></td>
+        <td>{{ supplier.name }}</td>
+        <td class="num">{{ '{:,.2f}'.format(txn.amount) }}</td>
+        <td>{{ txn.txn_datetime.strftime('%d %b %Y, %H:%M') }}</td>
+        <td><span class="badge {{ flag.status.split(' ')[0] }}">{{ flag.status }}</span></td>
+        <td><a href="{{ url_for('auditor.flag_detail', flag_id=flag.flag_id) }}">Review</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="pager muted">
+    {% if page > 1 %}<a href="{{ url_for('auditor.dashboard', status=status, officer=officer_id, page=page - 1) }}">Previous</a>{% endif %}
+    <span>Page {{ page }} of {{ pages }} ({{ total }} flags)</span>
+    {% if page < pages %}<a href="{{ url_for('auditor.dashboard', status=status, officer=officer_id, page=page + 1) }}">Next</a>{% endif %}
+  </div>
+  {% else %}
+  <p class="muted">No flagged transactions match this filter.</p>
+  {% endif %}
+</div>
+{% endblock %}

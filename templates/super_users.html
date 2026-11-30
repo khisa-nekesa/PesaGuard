@@ -1,0 +1,62 @@
+{% extends "dash_base.html" %}
+{% block title %}Super Admin - PesaGuard{% endblock %}
+{% block head_extra %}
+{{ super() }}
+<style>
+  .badge.active { background: #e6f4ea; color: #1e6b34; }
+  .badge.inactive { background: #eceff1; color: #455a64; }
+  .tabs { margin: 0 0 16px; }
+  .tabs a { margin-right: 16px; }
+  .field select { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; }
+</style>
+{% endblock %}
+{% block page %}
+<h2>Super Admin</h2>
+<p class="tabs"><strong>Accounts</strong> <a href="{{ url_for('super_admin.audit_log') }}" style="margin-left:16px">Audit log</a></p>
+
+<div class="card">
+  <h3 style="margin-top:0">Accounts</h3>
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
+    <tbody>
+    {% for u in users %}
+      <tr>
+        <td>{{ u.username }}</td>
+        <td>{{ u.email }}</td>
+        <td>{{ u.role.replace('_', ' ') }}</td>
+        <td><span class="badge {{ 'active' if u.is_active else 'inactive' }}">{{ 'active' if u.is_active else 'inactive' }}</span></td>
+        <td>{% if last_login.get(u.user_id) %}{{ last_login[u.user_id].strftime('%d %b %Y, %H:%M') }}{% else %}-{% endif %}</td>
+        <td><a href="{{ url_for('super_admin.user_detail', user_id=u.user_id) }}">Manage</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="card section">
+  <h3 style="margin-top:0">Create an account</h3>
+  <form method="post" action="{{ url_for('super_admin.create_user') }}" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="grid">
+      <div>
+        <label for="username">Username</label>
+        <input id="username" name="username" required pattern="[a-z0-9._-]{3,30}" title="3 to 30 lowercase letters, digits, dot, dash or underscore">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" required>
+      </div>
+      <div class="field">
+        <label for="role">Role</label>
+        <select id="role" name="role" required>
+          {% for r in roles %}<option value="{{ r }}">{{ r.replace('_', ' ') }}</option>{% endfor %}
+        </select>
+        <label for="password">Temporary password (at least {{ min_password }} characters)</label>
+        <input id="password" name="password" type="password" required minlength="{{ min_password }}">
+      </div>
+    </div>
+    <button type="submit">Create account</button>
+  </form>
+  <p class="muted">Accounts are never deleted, because the audit log refers to them. Deactivate them instead.</p>
+</div>
+{% endblock %}

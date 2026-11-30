@@ -1,0 +1,89 @@
+{% extends "dash_base.html" %}
+{% block title %}Review {{ txn.txn_reference }} - PesaGuard{% endblock %}
+{% block page %}
+<p><a href="{{ url_for('auditor.dashboard') }}">&larr; Back to flagged transactions</a></p>
+
+<div class="card">
+  <h2>{{ txn.txn_reference }} <span class="badge {{ flag.status.split(' ')[0] }}">{{ flag.status }}</span></h2>
+  <div class="grid">
+    <div>
+      <p><strong>Officer</strong><br>{{ officer.name }} <span class="muted">({{ officer.department }})</span></p>
+      <p><strong>Supplier</strong><br>{{ supplier.name }}</p>
+    </div>
+    <div>
+      <p><strong>Amount</strong><br>KES {{ '{:,.2f}'.format(txn.amount) }}</p>
+      <p><strong>Date and time</strong><br>{{ txn.txn_datetime.strftime('%A %d %B %Y, %H:%M') }}</p>
+    </div>
+  </div>
+</div>
+
+<div class="card section">
+  <h3 style="margin-top:0">Risk score {{ '%.2f' % flag.risk_score }}</h3>
+  <p class="muted">The risk score is the strongest of the three warning signs below. Each runs from 0 (normal) to 1 (very unusual).</p>
+  {% set top = [flag.amount_score, flag.supplier_score, flag.timing_score]|max %}
+  {% for label, value in [('Amount', flag.amount_score), ('Supplier', flag.supplier_score), ('Timing', flag.timing_score)] %}
+  <p style="margin-bottom:4px"><strong>{{ label }}</strong> &nbsp; {{ '%.2f' % value }}</p>
+  <div class="bar {{ 'top' if value == top }}"><span style="width: {{ (value * 100)|round|int }}%"></span></div>
+  {% endfor %}
+
+  <div class="reasons section">
+    <h4 style="margin-bottom:0">What is unusual here</h4>
+    {% if context.history_count < 2 %}
+      <p class="muted">There is not enough earlier history for this officer to describe their usual pattern.</p>
+    {% else %}
+      <p><strong>Amount.</strong>
+      {% if context.z is not none %}
+        This officer's usual payment is KES {{ '{:,.0f}'.format(context.mean) }}, give or take KES {{ '{:,.0f}'.format(context.sd) }}.
+        This payment is {{ '%.1f' % (context.z|abs) }} standard deviations {{ 'above' if context.z > 0 else 'below' }} that usual amount.
+      {% else %}The officer's earlier amounts do not vary, so no comparison is possible.{% endif %}</p>
+      <p><strong>Supplier.</strong>
+      {% if context.times_paid_before == 0 %}The officer has never paid this supplier before.
+      {% else %}The officer has paid this supplier {{ context.times_paid_before }} time{{ '' if context.times_paid_before == 1 else 's' }} before.{% endif %}</p>
+      <p><strong>Timing.</strong>
+      This payment was made {{ 'during working hours (Monday to Friday, 08:00 to 17:00)' if context.slot == 'work' else 'outside working hours' }}.
+      {{ context.same_slot_count }} of the officer's {{ context.slot_total }} earlier payments were made in the same kind of time slot.</p>
+      <p class="muted">Based on the officer's {{ context.history_count }} earlier payments, leaving out any that are flagged and not dismissed.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card section">
+  <h3 style="margin-top:0">Decision</h3>
+  {% if can_decide %}
+  <form method="post" action="{{ url_for('auditor.decide', flag_id=flag.flag_id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="reason">Reason (required, {{ min_reason }} to {{ max_reason }} characters)</label>
+    <textarea id="reason" name="reason" required minlength="{{ min_reason }}" maxlength="{{ max_reason }}"></textarea>
+    <div class="actions">
+      {% if 'Under review' in next_options and flag.status == 'Open' %}<button type="submit" name="decision" value="under_review">Mark under review</button>{% endif %}
+      <button type="submit" name="decision" value="confirm" class="confirm">Confirm as suspicious</button>
+      <button type="submit" name="decision" value="dismiss" class="dismiss">Dismiss as false alarm</button>
+    </div>
+    <p class="muted">Confirmed and dismissed decisions are final. Every decision is written to the audit log.</p>
+  </form>
+  {% else %}
+  <p>This flag is <strong>{{ flag.status }}</strong>. The decision is final and cannot be changed.</p>
+  {% endif %}
+</div>
+
+<div class="card section">
+  <h3 style="margin-top:0">Decision history</h3>
+  {% if history %}
+  <table>
+    <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Reason</th></tr></thead>
+    <tbody>
+    {% for entry, username in history %}
+      <tr>
+        <td>{{ entry.created_at.strftime('%d %b %Y, %H:%M') }}</td>
+        <td>{{ username }}</td>
+        <td>{{ entry.action.replace('flag_', '').replace('_', ' ') }}</td>
+        <td>{{ entry.reason }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">No decisions have been made on this flag yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

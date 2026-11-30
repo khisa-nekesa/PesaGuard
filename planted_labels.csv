@@ -1,0 +1,13 @@
+transaction_id,anomaly_type
+TXN00394,amount
+TXN00398,amount
+TXN00399,new_supplier
+TXN00407,new_supplier
+TXN00412,new_supplier
+TXN00417,amount
+TXN00446,timing
+TXN00464,amount
+TXN00466,new_supplier
+TXN00469,timing
+TXN00477,timing
+TXN00478,timing

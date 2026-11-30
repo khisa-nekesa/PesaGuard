@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block head_extra %}
+<style>
+  main { max-width: 1000px; }
+  h2 { margin-top: 0; }
+  .muted { color: #5f6c7b; font-size: 14px; }
+  .flash { padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; }
+  .flash.ok { background: #e6f4ea; color: #1e6b34; }
+  .flash.error { background: #fdecea; color: #b42318; }
+  .counts { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  .counts a { flex: 1; min-width: 130px; background: #fff; border-radius: 8px; padding: 12px 16px; text-decoration: none; color: inherit; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  .counts a.active { outline: 2px solid #1f3a5f; }
+  .counts strong { display: block; font-size: 24px; }
+  .filters { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; margin-bottom: 16px; }
+  .filters label { margin: 0; }
+  .filters select { padding: 8px; margin-top: 4px; }
+  .filters button { margin: 0; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #e4e7eb; font-size: 14px; vertical-align: top; }
+  th { color: #5f6c7b; font-weight: 600; }
+  td.num { text-align: right; white-space: nowrap; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .badge.Open { background: #fdecea; color: #b42318; }
+  .badge.Under { background: #fff4e0; color: #9a5b00; }
+  .badge.Confirmed { background: #e8eaf6; color: #283593; }
+  .badge.Dismissed { background: #eceff1; color: #455a64; }
+  .score { font-weight: 700; }
+  .score.high { color: #b42318; }
+  .bar { background: #e4e7eb; border-radius: 4px; height: 10px; }
+  .bar span { display: block; height: 10px; border-radius: 4px; background: #1f3a5f; }
+  .bar.top span { background: #b42318; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .section { margin-top: 20px; }
+  .reasons p { margin: 8px 0; }
+  textarea { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px; min-height: 80px; font-family: inherit; }
+  .actions button { margin-right: 8px; }
+  .actions .confirm { background: #b42318; }
+  .actions .dismiss { background: #5f6c7b; }
+  .pager { margin-top: 16px; display: flex; gap: 12px; align-items: center; }
+  a { color: #1f3a5f; }
+  @media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+  {% endwith %}
+  {% block page %}{% endblock %}
+{% endblock %}

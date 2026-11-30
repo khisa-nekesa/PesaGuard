@@ -1,0 +1,109 @@
+{% extends "dash_base.html" %}
+{% block title %}Process Admin - PesaGuard{% endblock %}
+{% block head_extra %}
+{{ super() }}
+<style>
+  .badge.completed { background: #e6f4ea; color: #1e6b34; }
+  .badge.running { background: #fff4e0; color: #9a5b00; }
+  .badge.failed { background: #fdecea; color: #b42318; }
+  .big { font-size: 34px; font-weight: 700; margin: 4px 0; }
+  input.short { width: 140px; }
+  .choice { display: block; margin: 6px 0; font-weight: normal; }
+  .choice input { width: auto; margin-right: 6px; }
+</style>
+{% endblock %}
+{% block page %}
+<h2>Process Admin</h2>
+
+<div class="grid">
+  <div class="card">
+    <h3 style="margin-top:0">Settings</h3>
+    <p class="muted" style="margin-bottom:0">Current detection threshold</p>
+    <div class="big">{{ '%.2f' % threshold }}</div>
+    <p class="muted">A transaction is flagged when its risk score is at or above this value.
+      The allowed range is {{ '%.2f' % min_threshold }} to {{ '%.2f' % max_threshold }}.
+      {% if changed_by %}Last changed by {{ changed_by.username }} on {{ setting.updated_at.strftime('%d %b %Y, %H:%M') }}.
+      {% else %}It has not been changed from the default.{% endif %}</p>
+
+    <form method="post" action="{{ url_for('process_admin.save_settings') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <label for="threshold">Threshold</label>
+      <input id="threshold" class="short" name="threshold" type="number" step="0.01"
+             min="{{ min_threshold }}" max="{{ max_threshold }}" value="{{ '%.2f' % threshold }}" required>
+
+      <label for="reason">Reason for changing the threshold ({{ min_reason }} to {{ max_reason }} characters)</label>
+      <textarea id="reason" name="reason" minlength="{{ min_reason }}" maxlength="{{ max_reason }}"></textarea>
+      <p class="muted">Only needed when you change the threshold.</p>
+
+      <label>Automatic import</label>
+      <label class="choice">
+        <input type="radio" name="schedule_mode" value="manual" {{ 'checked' if schedule_mode == 'manual' }}>
+        Manual only
+      </label>
+      <label class="choice">
+        <input type="radio" name="schedule_mode" value="daily" {{ 'checked' if schedule_mode == 'daily' }}>
+        Daily at
+        <input class="short" style="width:120px" type="time" name="schedule_time" value="{{ schedule_time }}">
+      </label>
+
+      <button type="submit">Save settings</button>
+    </form>
+    <p class="muted">A new threshold applies to the next import. Transactions already scored keep their flags.
+      Every change is written to the audit log.</p>
+  </div>
+
+  <div class="card">
+    <h3 style="margin-top:0">Import</h3>
+    <div class="big">{{ waiting }}</div>
+    <p class="muted">file{{ '' if waiting == 1 else 's' }} waiting in the incoming folder.
+      Automatic schedule:
+      {% if schedule_mode == 'daily' %}daily at {{ schedule_time }}{% else %}manual only{% endif %}.</p>
+    <form method="post" action="{{ url_for('process_admin.run_import_now') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit">Run import now</button>
+    </form>
+
+    {% if imports and imports[0][0].status == 'failed' %}
+    <p style="color:#b42318"><strong>The last import failed.</strong> You can upload the batch file manually below.</p>
+    {% endif %}
+    <form method="post" action="{{ url_for('process_admin.manual_upload') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="batch_file">Manual upload (.csv)</label>
+      <input id="batch_file" type="file" name="batch_file" accept=".csv" required>
+      <button type="submit">Upload and import</button>
+    </form>
+
+    <p class="muted">Loaded files move to the processed folder. Rows with an unknown officer or supplier,
+      or an invalid amount or date, are rejected and counted.</p>
+  </div>
+</div>
+
+<div class="card section">
+  <h3 style="margin-top:0">Import history</h3>
+  {% if imports %}
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr><th>#</th><th>Started</th><th>Trigger</th><th>By</th>
+      <th class="num">Loaded</th><th class="num">Rejected</th><th class="num">New flags</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for log, username in imports %}
+      <tr>
+        <td>{{ log.import_id }}</td>
+        <td>{{ log.started_at.strftime('%d %b %Y, %H:%M') }}</td>
+        <td>{{ log.trigger_type }}</td>
+        <td>{{ username or '-' }}</td>
+        <td class="num">{{ log.rows_loaded }}</td>
+        <td class="num">{{ log.rows_rejected }}</td>
+        <td class="num">{{ new_flags.get(log.import_id, 0) }}</td>
+        <td><span class="badge {{ log.status }}">{{ log.status }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="muted">No imports have run yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
