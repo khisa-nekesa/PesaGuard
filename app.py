@@ -2,7 +2,7 @@ import os
 from datetime import timedelta
 
 from dotenv import load_dotenv
-from flask import Flask, abort, g, redirect, render_template, request, session, url_for
+from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
 
 import audit
 import auth
@@ -52,6 +52,11 @@ def load_user_and_check_csrf():
     # Every form submission must carry the token that was issued with the page
     if request.method == "POST" and not auth.csrf_is_valid(request.form.get("csrf_token", "")):
         abort(400)
+    # A temporary password must be replaced before anything else can be used
+    if (g.user is not None and g.user.must_change_password
+            and request.endpoint not in ("account.change_password", "logout", "static")):
+        flash("You are using a temporary password. Choose your own password to continue.", "error")
+        return redirect(url_for("account.change_password"))
 
 
 @app.after_request

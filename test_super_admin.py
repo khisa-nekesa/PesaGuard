@@ -85,6 +85,11 @@ with app.app_context():
         check("the creation is in the audit log",
               any(e.reason == "role: auditor" and e.target_id == str(created.user_id) for e in entries_since(start_id, "user_created")))
         new_client = sign_in("t_newaud")
+        check("the new account must first choose its own password",
+              created.must_change_password is True
+              and new_client.get("/auditor").headers.get("Location", "").endswith("/account/password"))
+        created.must_change_password = False   # the rest of this script needs a normal account
+        db.session.commit()
         check("the new account can sign in and open its own page, but not another role's",
               can_open(new_client, "/auditor") and new_client.get("/process-admin").status_code == 403)
         check("the password is stored hashed, not as typed", created.password_hash != PASSWORD and created.password_hash.startswith("$2"))
@@ -144,6 +149,10 @@ with app.app_context():
         check("resetting a password works", b"Password reset" in r.data)
         check("their open session ended at once", victim.get("/auditor").status_code == 302)
         check("the old password no longer works", not can_open(sign_in("t_renamed", PASSWORD), "/auditor"))
+        forced = sign_in("t_renamed", NEW_PASSWORD)
+        check("a reset account is sent to choose its own password", forced.get("/auditor").headers.get("Location", "").endswith("/account/password"))
+        User.query.filter_by(username="t_renamed").first().must_change_password = False
+        db.session.commit()
         check("the new password works", can_open(sign_in("t_renamed", NEW_PASSWORD), "/auditor"))
         check("the reset is in the audit log", len(entries_since(start_id, "password_reset")) == 1)
         r = post(sa, f"/super-admin/users/{target}/password", new_password="short", reason="a valid reason is given")

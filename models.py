@@ -14,6 +14,8 @@ class User(db.Model):
         nullable=False,
     )
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    # True while the account still has a temporary password set by an administrator
+    must_change_password = db.Column(db.Boolean, nullable=False, default=False, server_default=db.false())
     created_at = db.Column(db.DateTime, nullable=False, server_default=db.func.now())
 
 

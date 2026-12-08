@@ -85,7 +85,8 @@ def create_user():
         flash(problem, "error")
         return back
 
-    user = User(username=username, email=email, password_hash=password_hash, role=role)
+    user = User(username=username, email=email, password_hash=password_hash, role=role,
+                must_change_password=True)
     db.session.add(user)
     db.session.flush()   # gives the new account its number, so the audit entry can name it
     audit.log_action(g.user.user_id, "user_created", "user", user.user_id, f"role: {role}")
@@ -95,7 +96,7 @@ def create_user():
         db.session.rollback()
         flash("That username or email address is already in use.", "error")
         return back
-    flash(f"Account {username} created. Ask them to change the password after their first sign-in.", "ok")
+    flash(f"Account {username} created with a temporary password. They must choose their own at first sign-in.", "ok")
     return back
 
 
@@ -199,10 +200,11 @@ def reset_password(user_id):
         return _detail(user_id)
 
     target.password_hash = new_hash
+    target.must_change_password = True   # the temporary password must be replaced at next sign-in
     audit.log_action(g.user.user_id, "password_reset", "user", target.user_id, reason)
     db.session.commit()
     auth.clear_failures(target.username)
-    flash(f"Password reset for {target.username}. Their open sessions ended. Ask them to change it after signing in.", "ok")
+    flash(f"Password reset for {target.username}. Their open sessions ended. They must choose their own password at next sign-in.", "ok")
     return _detail(user_id)
 
 

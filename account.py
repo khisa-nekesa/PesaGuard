@@ -28,6 +28,7 @@ def change_password():
         else:
             try:
                 g.user.password_hash = auth.hash_password(new)
+                g.user.must_change_password = False   # the temporary password is gone
             except ValueError as problem:
                 error = f"{problem}."
             else:
