@@ -9,12 +9,17 @@ with app.app_context():
         for r in csv.DictReader(f):
             planted[r["transaction_id"]] = r["anomaly_type"]
 
+    original = set()
+    with open("ifms_transactions.csv", newline="") as f:
+        for r in csv.DictReader(f):
+            original.add(r["transaction_id"])
+
     rows = (
         db.session.query(Transaction.txn_reference)
         .join(FlaggedTransaction, FlaggedTransaction.transaction_id == Transaction.transaction_id)
         .all()
     )
-    flagged = {r[0] for r in rows}
+    flagged = {r[0] for r in rows if r[0] in original}
 
     caught = [ref for ref in planted if ref in flagged]
     missed = [ref for ref in planted if ref not in flagged]
